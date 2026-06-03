@@ -1,0 +1,19 @@
+ya lanjutkan yang ide kita yang belum selesai sebelumnya dan saya ingin game ini menjadi aplikasi 'Tap Battle' yang profesional dengan fokus pada monetisasi iklan dan ekonomi yang aman. Tolong implementasikan fitur-fitur berikut dalam satu sesi pengerjaan:
+1. Pemisahan Sistem Mata Uang (Ekonomi Game):
+Skor (Progres): Didapatkan murni dari klik monster. Digunakan untuk naik level, membuka monster baru, dan statistik. Skor tidak bisa ditukar uang.
+Koin (Monetisasi): Mata uang khusus penarikan yang HANYA didapatkan melalui interaksi iklan (seperti menonton iklan di fitur Spin, Double Loot, atau Bonus Iklan). Koin tidak didapat dari klik.
+Withdrawal: Terapkan batas minimum penarikan (misal: 100.000 Koin = Rp200) agar pemain memiliki target yang jelas.
+2. Visual & Animasi 'Juicy':
+Tactile Feedback: Tambahkan efek partikel (ledakan kecil/bintang) di titik klik dan teks 'floating damage' dengan variasi warna: Putih (Normal), Kuning (Combo), Merah (Critical, probabilitas 2%).
+Monster Dynamics: Monster harus memiliki animasi idle (melayang) dan berubah ekspresi/aura menjadi lebih marah saat HP di bawah 20%. Tambahkan efek layar bergetar (screen shake) saat monster dikalahkan.
+Cinematic Boss: Setiap 10 level, tampilkan boss dengan animasi transisi 'BOSS APPEARED!' yang dramatis.
+Coin Collector: Tambahkan animasi partikel koin yang terbang secara visual dari posisi monster ke arah UI saldo koin pemain.
+3. Mekanisme Peti & Iklan Agresif:
+Peti Misterius: Saat peti muncul, buat animasi 'Peti Terkunci' yang memikat. Pemain punya opsi: 'Buka Sekarang' (waktu tunggu 3 detik) atau 'Instant Open' dengan menonton iklan.
+Iklan Bonus: Munculkan opsi iklan secara strategis: 'Tonton Iklan untuk Double Loot', 'Tonton Iklan untuk Double Damage selama 60 detik', dan 'Tonton Iklan untuk skip cooldown Spin'.
+Interaksi Iklan: Semua iklan harus memberikan imbalan berupa 'Koin' untuk ditarik, bukan 'Skor'.
+4. Stabilitas & Integrasi:
+Gunakan Firebase Firestore untuk menyimpan progres Skor, Level, dan jumlah Koin secara permanen.
+Pastikan kode efisien, bersih, dan bebas dari eror runtime."
+
+ 5.Dan atasi bug bug dan keamanan gamenya dari pemain curang seperti memakai auto clicker dan lainnya

@@ -4,11 +4,7 @@ import type { DamageFloat } from "../../types";
 import { useGame } from "../../context/GameContext";
 import { formatNumber } from "../../utils/gameFormulas";
 
-interface Props {
-  float: DamageFloat;
-}
-
-function DamageTextItem({ float }: Props) {
+function DamageTextItem({ float }: { float: DamageFloat }) {
   const { dispatch } = useGame();
 
   useEffect(() => {
@@ -18,20 +14,39 @@ function DamageTextItem({ float }: Props) {
     return () => clearTimeout(t);
   }, [float.id, dispatch]);
 
+  const driftX = (Math.random() - 0.5) * 50;
+
+  const styleMap = {
+    normal: {
+      className: "text-white text-lg drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]",
+      prefix: null,
+    },
+    combo: {
+      className: "text-yellow-300 text-xl drop-shadow-[0_0_10px_rgba(255,215,0,0.9)]",
+      prefix: "COMBO!",
+    },
+    crit: {
+      className: "text-red-400 text-2xl drop-shadow-[0_0_12px_rgba(255,60,60,1)]",
+      prefix: "CRIT!!",
+    },
+  };
+
+  const style = styleMap[float.damageType] ?? styleMap.normal;
+
   return (
     <motion.div
       key={float.id}
-      initial={{ opacity: 1, y: float.y, x: float.x, scale: float.isCrit ? 1.4 : 1 }}
-      animate={{ opacity: 0, y: float.y - 80, x: float.x + (Math.random() * 40 - 20) }}
+      initial={{ opacity: 1, y: float.y, x: float.x, scale: float.damageType === "crit" ? 1.5 : float.damageType === "combo" ? 1.2 : 1 }}
+      animate={{ opacity: 0, y: float.y - 90, x: float.x + driftX }}
       transition={{ duration: 0.9, ease: "easeOut" }}
       style={{ position: "fixed", pointerEvents: "none", zIndex: 999, transform: "translate(-50%, -50%)" }}
-      className={`font-black select-none ${
-        float.isCrit
-          ? "text-yellow-300 drop-shadow-[0_0_8px_rgba(255,215,0,0.8)]"
-          : "text-white drop-shadow-[0_0_4px_rgba(0,0,0,0.8)]"
-      } ${float.isCrit ? "text-2xl" : "text-lg"}`}
+      className={`font-black select-none ${style.className}`}
     >
-      {float.isCrit && <span className="text-xs mr-1 text-yellow-400">CRIT!</span>}
+      {style.prefix && (
+        <div className="text-[10px] font-black text-center leading-none mb-0.5 opacity-90">
+          {style.prefix}
+        </div>
+      )}
       -{formatNumber(float.damage)}
     </motion.div>
   );

@@ -17,9 +17,11 @@ export interface PlayerStats {
   lastWithdrawDate: string | null;
   dailyCoinsEarned: number;
   dailyCoinDate: string;
+  adsWatched: number;
   deviceFingerprint: string;
   createdAt: number;
   isAdmin?: boolean;
+  suspiciousFlags?: number;
 }
 
 export interface UpgradeState {
@@ -42,6 +44,13 @@ export type BoosterType =
   | "score_x2"
   | "coin_x2"
   | "auto_x2";
+
+export type AdType =
+  | "double_loot"
+  | "double_damage"
+  | "skip_spin"
+  | "instant_chest"
+  | "bonus_coins";
 
 export interface Monster {
   id: string;
@@ -143,12 +152,23 @@ export interface SpinSegment {
   color: string;
 }
 
+export type DamageType = "normal" | "combo" | "crit";
+
 export interface DamageFloat {
   id: string;
   damage: number;
   isCrit: boolean;
+  isCombo: boolean;
+  damageType: DamageType;
   x: number;
   y: number;
+}
+
+export interface ClickParticle {
+  id: string;
+  x: number;
+  y: number;
+  createdAt: number;
 }
 
 export interface GameState {
@@ -164,9 +184,15 @@ export interface GameState {
   missionDate: string;
   boosters: ActiveBooster[];
   damageFloats: DamageFloat[];
+  clickParticles: ClickParticle[];
   isMuted: boolean;
   tapCount: number;
   autoTick: number;
+  comboCount: number;
+  lastTapTime: number;
+  recentTapTimes: number[];
+  screenShake: boolean;
+  isThrottled: boolean;
 }
 
 export interface LeaderboardEntry {

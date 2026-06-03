@@ -1,29 +1,31 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useGame } from "../../context/GameContext";
 import { useAuth } from "../../context/AuthContext";
 import { SPIN_SEGMENTS, pickSpinResult } from "../../data/spinWheel";
 import { addBooster } from "../../utils/gameFormulas";
-import type { ChestRarity } from "../../types";
+import type { ChestRarity, AdType } from "../../types";
 import { rollChestRarity, generateChestReward } from "../../data/chests";
+import AdModal from "./AdModal";
 
 interface Props {
   onClose: () => void;
 }
 
 export default function SpinWheel({ onClose }: Props) {
-  const { state, addCoins, addScore, addBoosterToState } = useGame();
+  const { state, addCoins, addScore, addBoosterToState, dispatch } = useGame();
   const { playerStats, updatePlayerStats } = useAuth();
   const [spinning, setSpinning] = useState(false);
   const [rotation, setRotation] = useState(0);
   const [result, setResult] = useState<(typeof SPIN_SEGMENTS)[0] | null>(null);
+  const [showAdSkip, setShowAdSkip] = useState(false);
   const prevRotRef = useRef(0);
 
   const today = new Date().toISOString().split("T")[0];
   const alreadySpun = playerStats?.lastSpinDate === today;
 
-  async function spin() {
-    if (spinning || alreadySpun) return;
+  const doSpin = useCallback(async () => {
+    if (spinning) return;
     setSpinning(true);
     setResult(null);
 
@@ -42,7 +44,7 @@ export default function SpinWheel({ onClose }: Props) {
       applyReward(picked);
       updatePlayerStats({ lastSpinDate: today });
     }, 3500);
-  }
+  }, [spinning, today, updatePlayerStats]);
 
   function applyReward(seg: typeof SPIN_SEGMENTS[0]) {
     if (seg.type === "score") addScore(seg.value as number);
@@ -52,9 +54,15 @@ export default function SpinWheel({ onClose }: Props) {
     } else if (seg.type === "chest") {
       const { scoreReward, coinReward } = generateChestReward(seg.value as ChestRarity, state.currentLevel);
       addScore(scoreReward);
-      addCoins(coinReward);
     }
   }
+
+  const handleAdSkipComplete = useCallback(() => {
+    setShowAdSkip(false);
+    dispatch({ type: "AD_REWARD", adType: "skip_spin" });
+    updatePlayerStats({ lastSpinDate: null });
+    doSpin();
+  }, [dispatch, updatePlayerStats, doSpin]);
 
   const segCount = SPIN_SEGMENTS.length;
   const segAngle = 360 / segCount;
@@ -81,86 +89,95 @@ export default function SpinWheel({ onClose }: Props) {
   }
 
   return (
-    <AnimatePresence>
-      <motion.div
-        className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-      >
+    <>
+      {showAdSkip && (
+        <AdModal
+          adType={"skip_spin" as AdType}
+          onComplete={handleAdSkipComplete}
+          onClose={() => setShowAdSkip(false)}
+        />
+      )}
+      <AnimatePresence>
         <motion.div
-          className="relative mx-4 w-full max-w-sm rounded-2xl border border-purple-500/40 p-6 text-center"
-          style={{ background: "linear-gradient(135deg, #1a0a2e 0%, #0d0720 100%)" }}
-          initial={{ scale: 0.8, y: 40 }}
-          animate={{ scale: 1, y: 0 }}
-          transition={{ type: "spring", bounce: 0.3 }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
         >
-          <button onClick={onClose} className="absolute right-3 top-3 text-white/50 hover:text-white text-lg font-bold w-7 h-7 flex items-center justify-center rounded-full hover:bg-white/10 transition">✕</button>
+          <motion.div
+            className="relative mx-4 w-full max-w-sm rounded-2xl border border-purple-500/40 p-6 text-center"
+            style={{ background: "linear-gradient(135deg, #1a0a2e 0%, #0d0720 100%)" }}
+            initial={{ scale: 0.8, y: 40 }}
+            animate={{ scale: 1, y: 0 }}
+            transition={{ type: "spring", bounce: 0.3 }}
+          >
+            <button onClick={onClose} className="absolute right-3 top-3 text-white/50 hover:text-white text-lg font-bold w-7 h-7 flex items-center justify-center rounded-full hover:bg-white/10 transition">✕</button>
 
-          <div className="text-xl font-black text-yellow-400 mb-1">🎰 Daily Spin</div>
-          <div className="text-xs text-white/50 mb-4">{alreadySpun ? "Come back tomorrow!" : "One free spin per day"}</div>
-
-          <div className="flex justify-center mb-4 relative">
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1 z-10">
-              <div className="w-0 h-0 border-l-[10px] border-r-[10px] border-t-[20px] border-l-transparent border-r-transparent border-t-yellow-400" />
+            <div className="text-xl font-black text-yellow-400 mb-1">🎰 Daily Spin</div>
+            <div className="text-xs text-white/50 mb-4">
+              {alreadySpun ? "Sudah spin hari ini" : "Satu spin gratis per hari"}
             </div>
 
-            <motion.svg
-              width={280} height={280}
-              animate={{ rotate: rotation }}
-              transition={{ duration: 3.5, ease: [0.2, 0.85, 0.5, 1] }}
-              style={{ transformOrigin: "center" }}
-            >
-              {SPIN_SEGMENTS.map((seg, i) => {
-                const lp = labelPos(i);
-                return (
-                  <g key={seg.label}>
-                    <path d={segPath(i)} fill={seg.color} stroke="#1a0a2e" strokeWidth={2} />
-                    <text
-                      x={lp.x}
-                      y={lp.y}
-                      textAnchor="middle"
-                      dominantBaseline="middle"
-                      fill="white"
-                      fontSize={9}
-                      fontWeight="bold"
-                      transform={`rotate(${i * segAngle + segAngle / 2}, ${lp.x}, ${lp.y})`}
-                    >
-                      {seg.label}
-                    </text>
-                  </g>
-                );
-              })}
-              <circle cx={cx} cy={cy} r={16} fill="#1a0a2e" stroke="#ffd700" strokeWidth={3} />
-              <text x={cx} y={cy} textAnchor="middle" dominantBaseline="middle" fill="#ffd700" fontSize={14} fontWeight="bold">⭐</text>
-            </motion.svg>
-          </div>
+            <div className="flex justify-center mb-4 relative">
+              <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1 z-10">
+                <div className="w-0 h-0 border-l-[10px] border-r-[10px] border-t-[20px] border-l-transparent border-r-transparent border-t-yellow-400" />
+              </div>
+              <motion.svg
+                width={280} height={280}
+                animate={{ rotate: rotation }}
+                transition={{ duration: 3.5, ease: [0.2, 0.85, 0.5, 1] }}
+                style={{ transformOrigin: "center" }}
+              >
+                {SPIN_SEGMENTS.map((seg, i) => {
+                  const lp = labelPos(i);
+                  return (
+                    <g key={seg.label}>
+                      <path d={segPath(i)} fill={seg.color} stroke="#1a0a2e" strokeWidth={2} />
+                      <text x={lp.x} y={lp.y} textAnchor="middle" dominantBaseline="middle" fill="white" fontSize={9} fontWeight="bold" transform={`rotate(${i * segAngle + segAngle / 2}, ${lp.x}, ${lp.y})`}>
+                        {seg.label}
+                      </text>
+                    </g>
+                  );
+                })}
+                <circle cx={cx} cy={cy} r={16} fill="#1a0a2e" stroke="#ffd700" strokeWidth={3} />
+                <text x={cx} y={cy} textAnchor="middle" dominantBaseline="middle" fill="#ffd700" fontSize={14} fontWeight="bold">⭐</text>
+              </motion.svg>
+            </div>
 
-          {result && (
-            <motion.div
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              className="mb-4 p-3 rounded-xl bg-white/5 border border-white/10"
-            >
-              <div className="text-sm text-white/70">You won:</div>
-              <div className="text-lg font-black text-yellow-400">{result.label}</div>
-            </motion.div>
-          )}
+            {result && (
+              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="mb-4 p-3 rounded-xl bg-white/5 border border-white/10">
+                <div className="text-sm text-white/70">Kamu menang:</div>
+                <div className="text-lg font-black text-yellow-400">{result.label}</div>
+              </motion.div>
+            )}
 
-          <motion.button
-            whileTap={{ scale: 0.95 }}
-            onClick={spin}
-            disabled={spinning || alreadySpun}
-            className={`w-full py-3 rounded-xl font-black text-sm transition ${
-              alreadySpun || spinning
-                ? "bg-white/10 text-white/30 cursor-not-allowed"
-                : "bg-gradient-to-r from-yellow-500 to-orange-500 text-black"
-            }`}
-          >
-            {spinning ? "Spinning..." : alreadySpun ? "Already Spun Today" : "SPIN!"}
-          </motion.button>
+            <div className="space-y-2">
+              <motion.button
+                whileTap={{ scale: 0.95 }}
+                onClick={doSpin}
+                disabled={spinning || alreadySpun}
+                className={`w-full py-3 rounded-xl font-black text-sm transition ${
+                  alreadySpun || spinning
+                    ? "bg-white/10 text-white/30 cursor-not-allowed"
+                    : "bg-gradient-to-r from-yellow-500 to-orange-500 text-black"
+                }`}
+              >
+                {spinning ? "Spinning..." : alreadySpun ? "Sudah Spin Hari Ini" : "SPIN!"}
+              </motion.button>
+
+              {alreadySpun && !spinning && (
+                <motion.button
+                  whileTap={{ scale: 0.95 }}
+                  onClick={() => setShowAdSkip(true)}
+                  className="w-full py-3 rounded-xl font-black text-black text-sm bg-gradient-to-r from-purple-500 to-violet-600 flex items-center justify-center gap-2"
+                >
+                  📺 Tonton Iklan → Spin Lagi + Koin
+                </motion.button>
+              )}
+            </div>
+          </motion.div>
         </motion.div>
-      </motion.div>
-    </AnimatePresence>
+      </AnimatePresence>
+    </>
   );
 }
