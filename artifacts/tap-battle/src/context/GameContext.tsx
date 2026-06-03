@@ -601,7 +601,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
         dailyMissions: state.dailyMissions,
         missionDate: state.missionDate,
       });
-      await updatePlayerStats(statsToSave);
+      try {
+        await updatePlayerStats(statsToSave);
+      } catch {
+        // Silently ignore — data is saved to localStorage as fallback
+      }
     }, 10000);
     return () => clearInterval(id);
   }, [user, state]);

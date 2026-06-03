@@ -34,7 +34,7 @@ export default function BossWarning() {
         {/* Shockwave rings */}
         {[0, 1, 2].map((i) => (
           <motion.div
-            key={i}
+            key={`ring-${i}`}
             className="absolute rounded-full border-2 border-red-500/30"
             initial={{ width: 50, height: 50, opacity: 0.8 }}
             animate={{ width: 600, height: 600, opacity: 0 }}
@@ -45,7 +45,7 @@ export default function BossWarning() {
         {/* Lightning bolts (decorative) */}
         {[...Array(6)].map((_, i) => (
           <motion.div
-            key={i}
+            key={`bolt-${i}`}
             className="absolute w-px bg-gradient-to-b from-red-400/60 to-transparent"
             style={{
               height: `${60 + Math.random() * 80}px`,

@@ -32,19 +32,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!firebaseConfigured) return;
     const unsub = onAuthStateChanged(auth, async (u) => {
       setUser(u);
-      if (u) {
-        await loadOrCreatePlayerStats(u);
-      } else {
+      try {
+        if (u) {
+          await loadOrCreatePlayerStats(u);
+        } else {
+          setPlayerStats(null);
+        }
+      } catch (err) {
+        console.error("Failed to load player stats:", err);
         setPlayerStats(null);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     });
     return unsub;
   }, []);
 
   async function loadOrCreatePlayerStats(u: User) {
     const ref = doc(db, "players", u.uid);
-    const snap = await getDoc(ref);
+    let snap;
+    try {
+      snap = await getDoc(ref);
+    } catch {
+      return;
+    }
     const today = getTodayDateString();
     const fingerprint = generateDeviceFingerprint();
 

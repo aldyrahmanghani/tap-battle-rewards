@@ -38,37 +38,42 @@ export function useWithdrawalNotifications() {
 
     const q = query(collection(db, "withdrawals"), where("uid", "==", user.uid));
 
-    const unsub = onSnapshot(q, (snap) => {
-      if (!initialLoadDone.current) {
-        // First load — populate known statuses without firing notifications
-        snap.docs.forEach((doc) => {
-          const data = doc.data() as WithdrawRequest;
-          prevStatuses.current.set(doc.id, data.status);
-        });
-        initialLoadDone.current = true;
-        return;
-      }
-
-      snap.docChanges().forEach((change) => {
-        if (change.type === "modified" || change.type === "added") {
-          const data = change.doc.data() as WithdrawRequest;
-          const prevStatus = prevStatuses.current.get(change.doc.id);
-
-          if (prevStatus !== data.status) {
-            const notifDef = STATUS_NOTIF[data.status];
-            if (notifDef) {
-              addNotification({
-                type: notifDef.type,
-                title: notifDef.title,
-                body: notifDef.body(data.coinAmount),
-                meta: { withdrawId: change.doc.id, coinAmount: data.coinAmount },
-              });
-            }
-            prevStatuses.current.set(change.doc.id, data.status);
-          }
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        if (!initialLoadDone.current) {
+          snap.docs.forEach((doc) => {
+            const data = doc.data() as WithdrawRequest;
+            prevStatuses.current.set(doc.id, data.status);
+          });
+          initialLoadDone.current = true;
+          return;
         }
-      });
-    });
+
+        snap.docChanges().forEach((change) => {
+          if (change.type === "modified" || change.type === "added") {
+            const data = change.doc.data() as WithdrawRequest;
+            const prevStatus = prevStatuses.current.get(change.doc.id);
+
+            if (prevStatus !== data.status) {
+              const notifDef = STATUS_NOTIF[data.status];
+              if (notifDef) {
+                addNotification({
+                  type: notifDef.type,
+                  title: notifDef.title,
+                  body: notifDef.body(data.coinAmount),
+                  meta: { withdrawId: change.doc.id, coinAmount: data.coinAmount },
+                });
+              }
+              prevStatuses.current.set(change.doc.id, data.status);
+            }
+          }
+        });
+      },
+      (err) => {
+        console.warn("Withdrawal notifications unavailable:", err.code);
+      }
+    );
 
     return () => {
       unsub();
