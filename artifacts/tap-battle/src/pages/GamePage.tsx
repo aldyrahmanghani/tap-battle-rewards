@@ -1,12 +1,15 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import MonsterBattle from "../components/game/MonsterBattle";
 import ChestPopup from "../components/game/ChestPopup";
 import LuckyChest from "../components/game/LuckyChest";
 import BossWarning from "../components/game/BossWarning";
 import SpinWheel from "../components/game/SpinWheel";
 import DailyLogin from "../components/game/DailyLogin";
+import DailyGiftModal from "../components/game/DailyGiftModal";
 import AdModal from "../components/game/AdModal";
 import { useGame } from "../context/GameContext";
+import { useAuth } from "../context/AuthContext";
+import { isGiftAvailable } from "../data/dailyGift";
 import { formatNumber } from "../utils/gameFormulas";
 import { motion, AnimatePresence } from "framer-motion";
 import type { AdType } from "../types";
@@ -15,9 +18,26 @@ type ActiveAd = { type: AdType; label: string } | null;
 
 export default function GamePage() {
   const { state, toggleMute, dispatch } = useGame();
+  const { playerStats } = useAuth();
   const [showSpin, setShowSpin] = useState(false);
   const [showDailyLogin, setShowDailyLogin] = useState(false);
+  const [showDailyGift, setShowDailyGift] = useState(false);
   const [activeAd, setActiveAd] = useState<ActiveAd>(null);
+
+  const giftAvailable = isGiftAvailable(playerStats?.lastGiftDate);
+
+  // Auto-show Daily Gift once per day on first game page load
+  useEffect(() => {
+    if (giftAvailable && playerStats) {
+      const key = `gift_shown_${new Date().toISOString().split("T")[0]}`;
+      if (!sessionStorage.getItem(key)) {
+        sessionStorage.setItem(key, "1");
+        const t = setTimeout(() => setShowDailyGift(true), 1200);
+        return () => clearTimeout(t);
+      }
+    }
+    return undefined;
+  }, [giftAvailable, playerStats?.uid]);
 
   const activeBoosters = state.boosters.filter((b) => b.expiresAt > Date.now());
 
@@ -45,7 +65,17 @@ export default function GamePage() {
           <span className="text-xs text-white/60">Level {state.currentLevel}</span>
         </div>
         <div className="flex items-center gap-3">
-          <button onClick={() => setShowDailyLogin(true)} className="text-xl leading-none" title="Hadiah Harian">🎁</button>
+          <button
+            onClick={() => setShowDailyGift(true)}
+            className="relative text-xl leading-none"
+            title="Hadiah Harian"
+          >
+            🎁
+            {giftAvailable && (
+              <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-red-500 rounded-full border border-[#0d0720]" />
+            )}
+          </button>
+          <button onClick={() => setShowDailyLogin(true)} className="text-xl leading-none" title="Login Bonus">📅</button>
           <button onClick={() => setShowSpin(true)} className="text-xl leading-none" title="Daily Spin">🎰</button>
           <button onClick={toggleMute} className="text-white/50 hover:text-white text-xl leading-none transition">
             {state.isMuted ? "🔇" : "🔊"}
@@ -99,6 +129,7 @@ export default function GamePage() {
       )}
       {showSpin && <SpinWheel onClose={() => setShowSpin(false)} />}
       {showDailyLogin && <DailyLogin onClose={() => setShowDailyLogin(false)} />}
+      {showDailyGift && <DailyGiftModal onClose={() => setShowDailyGift(false)} />}
       <ChestPopup />
       <LuckyChest />
       <BossWarning />

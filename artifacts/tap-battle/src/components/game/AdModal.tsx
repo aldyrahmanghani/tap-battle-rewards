@@ -15,6 +15,7 @@ const AD_REWARDS: Record<AdType, AdReward> = {
   skip_spin: { coins: 50, label: "💰 +50 Koin + 🎰 Spin Lagi" },
   instant_chest: { coins: 60, label: "💰 +60 Koin + Buka Peti Instan" },
   bonus_coins: { coins: 300, label: "💰 +300 Koin Bonus!" },
+  daily_gift: { coins: 50, label: "🎁 Hadiah Harian Diklaim!" },
 };
 
 const AD_TITLES: Record<AdType, string> = {
@@ -23,6 +24,7 @@ const AD_TITLES: Record<AdType, string> = {
   skip_spin: "Skip Spin Cooldown",
   instant_chest: "Buka Peti Instan",
   bonus_coins: "Bonus Coins",
+  daily_gift: "Hadiah Harian",
 };
 
 interface Props {

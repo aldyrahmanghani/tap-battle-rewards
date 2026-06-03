@@ -18,6 +18,8 @@ export interface PlayerStats {
   dailyCoinsEarned: number;
   dailyCoinDate: string;
   adsWatched: number;
+  lastGiftDate: string | null;
+  giftStreak: number;
   deviceFingerprint: string;
   createdAt: number;
   isAdmin?: boolean;
@@ -50,7 +52,8 @@ export type AdType =
   | "double_damage"
   | "skip_spin"
   | "instant_chest"
-  | "bonus_coins";
+  | "bonus_coins"
+  | "daily_gift";
 
 export interface Monster {
   id: string;

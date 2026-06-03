@@ -123,6 +123,8 @@ function createInitialState(level: number = 1): GameState {
       dailyCoinsEarned: 0,
       dailyCoinDate: today,
       adsWatched: 0,
+      lastGiftDate: null,
+      giftStreak: 0,
       deviceFingerprint: "",
       createdAt: Date.now(),
     },

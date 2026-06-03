@@ -87,6 +87,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         dailyCoinsEarned: 0,
         dailyCoinDate: today,
         adsWatched: 0,
+        lastGiftDate: null,
+        giftStreak: 0,
         deviceFingerprint: fingerprint,
         createdAt: Date.now(),
         isAdmin: false,
