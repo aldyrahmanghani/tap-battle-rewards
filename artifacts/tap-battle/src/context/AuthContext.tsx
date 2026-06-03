@@ -6,7 +6,7 @@ import {
   onAuthStateChanged,
 } from "firebase/auth";
 import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
-import { auth, db, googleProvider } from "../firebase/config";
+import { auth, db, googleProvider, firebaseConfigured } from "../firebase/config";
 import { generateDeviceFingerprint } from "../utils/fingerprint";
 import { getTodayDateString } from "../data/missions";
 import type { PlayerStats } from "../types";
@@ -26,9 +26,10 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [playerStats, setPlayerStats] = useState<PlayerStats | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(firebaseConfigured);
 
   useEffect(() => {
+    if (!firebaseConfigured) return;
     const unsub = onAuthStateChanged(auth, async (u) => {
       setUser(u);
       if (u) {
