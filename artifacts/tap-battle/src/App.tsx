@@ -2,9 +2,13 @@ import { Component, type ReactNode } from "react";
 import { Route, Switch } from "wouter";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import { GameProvider } from "./context/GameContext";
+import { NotificationProvider } from "./context/NotificationContext";
 import { firebaseConfigured } from "./firebase/config";
+import { useWithdrawalNotifications } from "./hooks/useWithdrawalNotifications";
 import CurrencyBar from "./components/layout/CurrencyBar";
 import BottomNav from "./components/layout/BottomNav";
+import ToastNotification from "./components/layout/ToastNotification";
+import NotificationPanel from "./components/layout/NotificationPanel";
 import LoginPage from "./pages/LoginPage";
 import GamePage from "./pages/GamePage";
 import ShopPage from "./pages/ShopPage";
@@ -42,6 +46,11 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
   }
 }
 
+function WithdrawalWatcher() {
+  useWithdrawalNotifications();
+  return null;
+}
+
 function AppShell() {
   const { user, loading } = useAuth();
 
@@ -60,6 +69,7 @@ function AppShell() {
 
   return (
     <GameProvider>
+      <WithdrawalWatcher />
       <div className="flex flex-col h-screen max-w-md mx-auto bg-[#0a0618] relative overflow-hidden">
         <CurrencyBar />
         <div className="flex flex-col flex-1 overflow-hidden">
@@ -75,6 +85,8 @@ function AppShell() {
         </div>
         <BottomNav />
       </div>
+      <NotificationPanel />
+      <ToastNotification />
     </GameProvider>
   );
 }
@@ -91,7 +103,9 @@ export default function App() {
   return (
     <ErrorBoundary>
       <AuthProvider>
-        <AppShell />
+        <NotificationProvider>
+          <AppShell />
+        </NotificationProvider>
       </AuthProvider>
     </ErrorBoundary>
   );
