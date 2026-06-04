@@ -14,20 +14,29 @@ function DamageTextItem({ float }: { float: DamageFloat }) {
     return () => clearTimeout(t);
   }, [float.id, dispatch]);
 
-  const driftX = (Math.random() - 0.5) * 50;
+  const driftX = (Math.random() - 0.5) * 60;
+  const isBig = float.damageType === "crit" || float.damageType === "skill";
 
   const styleMap = {
     normal: {
       className: "text-white text-lg drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]",
-      prefix: null,
+      prefix: null as string | null,
     },
     combo: {
       className: "text-yellow-300 text-xl drop-shadow-[0_0_10px_rgba(255,215,0,0.9)]",
-      prefix: "COMBO!",
+      prefix: "COMBO",
     },
     crit: {
-      className: "text-red-400 text-2xl drop-shadow-[0_0_12px_rgba(255,60,60,1)]",
-      prefix: "CRIT!!",
+      className: "text-red-400 text-2xl drop-shadow-[0_0_14px_rgba(255,60,60,1)]",
+      prefix: "CRIT!",
+    },
+    skill: {
+      className: "text-orange-400 text-2xl drop-shadow-[0_0_14px_rgba(249,115,22,0.9)]",
+      prefix: "SKILL!",
+    },
+    pet: {
+      className: "text-cyan-300 text-base drop-shadow-[0_0_8px_rgba(34,211,238,0.7)]",
+      prefix: "🦊",
     },
   };
 
@@ -36,9 +45,14 @@ function DamageTextItem({ float }: { float: DamageFloat }) {
   return (
     <motion.div
       key={float.id}
-      initial={{ opacity: 1, y: float.y, x: float.x, scale: float.damageType === "crit" ? 1.5 : float.damageType === "combo" ? 1.2 : 1 }}
-      animate={{ opacity: 0, y: float.y - 90, x: float.x + driftX }}
-      transition={{ duration: 0.9, ease: "easeOut" }}
+      initial={{
+        opacity: 1,
+        y: float.y,
+        x: float.x,
+        scale: isBig ? 1.6 : float.damageType === "combo" ? 1.25 : 1,
+      }}
+      animate={{ opacity: 0, y: float.y - (isBig ? 110 : 85), x: float.x + driftX, scale: isBig ? 1.2 : 0.9 }}
+      transition={{ duration: 0.85, ease: "easeOut" }}
       style={{ position: "fixed", pointerEvents: "none", zIndex: 999, transform: "translate(-50%, -50%)" }}
       className={`font-black select-none ${style.className}`}
     >

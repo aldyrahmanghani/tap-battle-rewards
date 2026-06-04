@@ -1,5 +1,7 @@
+import type { UpgradeState } from "../types";
+
 export interface UpgradeDefinition {
-  id: string;
+  id: keyof UpgradeState;
   name: string;
   description: string;
   emoji: string;
@@ -11,77 +13,65 @@ export interface UpgradeDefinition {
   unit: string;
 }
 
-export const UPGRADE_DEFINITIONS: Record<string, UpgradeDefinition> = {
+export const UPGRADE_DEFINITIONS: Record<keyof UpgradeState, UpgradeDefinition> = {
   damage: {
     id: "damage",
-    name: "Tap Damage",
-    description: "Increase damage dealt per tap",
+    name: "Damage Tap",
+    description: "Lebih cepat menghancurkan objek",
     emoji: "⚔️",
-    baseCost: 50,
-    costMultiplier: 1.8,
+    baseCost: 25,
+    costMultiplier: 1.75,
     baseValue: 1,
     valuePerLevel: 1,
-    maxLevel: 9999,
+    maxLevel: 999,
     unit: "DMG",
   },
-  critChance: {
-    id: "critChance",
-    name: "Critical Chance",
-    description: "Increase chance to land a critical hit",
-    emoji: "🎯",
-    baseCost: 100,
-    costMultiplier: 2.0,
+  roundDuration: {
+    id: "roundDuration",
+    name: "Durasi Ronde",
+    description: "Waktu bermain per ronde (30–60 detik)",
+    emoji: "⏱️",
+    baseCost: 40,
+    costMultiplier: 1.9,
     baseValue: 0,
-    valuePerLevel: 2,
-    maxLevel: 45,
-    unit: "%",
+    valuePerLevel: 3,
+    maxLevel: 10,
+    unit: "dtk",
   },
-  critDamage: {
-    id: "critDamage",
-    name: "Critical Damage",
-    description: "Multiply critical hit damage",
-    emoji: "💥",
-    baseCost: 150,
-    costMultiplier: 2.0,
-    baseValue: 200,
-    valuePerLevel: 25,
-    maxLevel: 200,
-    unit: "%",
-  },
-  autoDamage: {
-    id: "autoDamage",
-    name: "Auto Attack",
-    description: "Deal damage automatically every second",
-    emoji: "⚡",
-    baseCost: 500,
-    costMultiplier: 2.2,
+  bonusChance: {
+    id: "bonusChance",
+    name: "Peluang Bonus",
+    description: "Peluang hadiah skor ekstra saat objek hancur",
+    emoji: "🎁",
+    baseCost: 35,
+    costMultiplier: 1.85,
     baseValue: 0,
-    valuePerLevel: 0.5,
-    maxLevel: 9999,
-    unit: "DPS",
-  },
-  scoreMultiplier: {
-    id: "scoreMultiplier",
-    name: "Score Multiplier",
-    description: "Multiply all score gained",
-    emoji: "⭐",
-    baseCost: 200,
-    costMultiplier: 2.5,
-    baseValue: 100,
-    valuePerLevel: 10,
-    maxLevel: 900,
+    valuePerLevel: 1,
+    maxLevel: 50,
     unit: "%",
   },
 };
 
-export function getUpgradeCost(id: string, currentLevel: number): number {
+export function getUpgradeCost(id: keyof UpgradeState, currentLevel: number): number {
   const def = UPGRADE_DEFINITIONS[id];
-  if (!def) return Infinity;
   return Math.floor(def.baseCost * Math.pow(def.costMultiplier, currentLevel));
 }
 
-export function getUpgradeValue(id: string, level: number): number {
+export function getUpgradeValue(id: keyof UpgradeState, level: number): number {
   const def = UPGRADE_DEFINITIONS[id];
-  if (!def) return 0;
   return def.baseValue + level * def.valuePerLevel;
+}
+
+export function createDefaultUpgrades(): UpgradeState {
+  return { damage: 0, roundDuration: 0, bonusChance: 0 };
+}
+
+/** Migrasi save lama ke 3 upgrade baru. */
+export function migrateUpgrades(raw: Record<string, number> | undefined): UpgradeState {
+  if (!raw) return createDefaultUpgrades();
+  return {
+    damage: raw.damage ?? 0,
+    roundDuration: raw.roundDuration ?? 0,
+    bonusChance: raw.bonusChance ?? raw.critChance ?? 0,
+  };
 }

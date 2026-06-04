@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useGame } from "../../context/GameContext";
+import MonsterSprite from "./MonsterSprite";
+import { getBossTimerSeconds } from "../../utils/gameFormulas";
 
 export default function BossWarning() {
   const { state, dismissBossWarning } = useGame();
@@ -69,15 +71,14 @@ export default function BossWarning() {
             ⚠️ &nbsp; BOSS APPEARED &nbsp; ⚠️
           </motion.div>
 
-          {/* Monster emoji */}
           <motion.div
             initial={{ scale: 0, rotate: -20 }}
             animate={{ scale: [0, 1.5, 1.15, 1.25], rotate: ["-20deg", "10deg", "-5deg", "0deg"] }}
             transition={{ duration: 0.7, ease: "backOut" }}
-            className="text-[120px] mb-4 leading-none"
+            className="mb-4 flex justify-center"
             style={{ filter: "drop-shadow(0 0 40px rgba(255,50,50,0.9)) drop-shadow(0 0 80px rgba(200,0,0,0.5))" }}
           >
-            {monster.emoji}
+            <MonsterSprite monster={monster} size="lg" isBoss />
           </motion.div>
 
           {/* Monster name */}
@@ -105,9 +106,9 @@ export default function BossWarning() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ delay: 0.7 }}
-            className="text-yellow-400/70 text-xs mb-8 font-semibold tracking-widest uppercase"
+            className="text-yellow-400/70 text-xs mb-4 font-semibold tracking-widest uppercase"
           >
-            Level {state.currentLevel} Boss
+            Level {state.currentLevel} Boss · {getBossTimerSeconds()}s limit
           </motion.div>
 
           {/* Countdown */}

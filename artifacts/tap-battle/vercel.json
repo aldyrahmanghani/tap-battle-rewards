@@ -1,0 +1,11 @@
+{
+  "buildCommand": "pnpm build",
+  "installCommand": "pnpm install --frozen-lockfile",
+  "framework": null,
+  "outputDirectory": "dist/public",
+  "devCommand": "pnpm dev",
+  "nodeVersion": "18.x",
+  "env": {
+    "PNPM_VERSION": "8"
+  }
+}

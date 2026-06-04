@@ -1,65 +1,95 @@
-import type { UpgradeState, ActiveBooster, BoosterType } from "../types";
+import type { UpgradeState, ActiveBooster, BoosterType, ActiveEffects } from "../types";
+import { getUpgradeValue } from "../data/upgrades";
+
+const BASE_ROUND_SECONDS = 30;
+const SECONDS_PER_DURATION_LEVEL = 3;
+const MAX_ROUND_SECONDS = 60;
+const SCORE_PER_COIN = 8;
+const COMBO_WINDOW_MS = 2000;
+const MAX_COMBO_BONUS = 2.5;
+const BOSS_TIMER_SECONDS = 30;
+
+export function getComboMultiplier(comboCount: number): number {
+  if (comboCount <= 1) return 1;
+  const bonus = Math.min(comboCount - 1, 50) * 0.04;
+  return 1 + Math.min(bonus, MAX_COMBO_BONUS - 1);
+}
+
+export function getBossTimerSeconds(): number {
+  return BOSS_TIMER_SECONDS;
+}
+
+export interface DamageCalcOptions {
+  comboCount?: number;
+  activeEffects?: ActiveEffects;
+  forceCrit?: boolean;
+  multiplier?: number;
+}
 
 export function calcTapDamage(
   upgrades: UpgradeState,
   boosters: ActiveBooster[],
-  level: number
+  level: number,
+  options: DamageCalcOptions = {}
 ): { damage: number; isCrit: boolean } {
-  const baseDamage = 1 + upgrades.damage;
-  const levelBonus = 1 + level * 0.01;
-  let damage = baseDamage * levelBonus;
+  const { comboCount = 1, activeEffects, forceCrit = false, multiplier = 1 } = options;
+  let damage = getUpgradeValue("damage", upgrades.damage);
+  damage *= 1 + level * 0.01;
+  damage *= getComboMultiplier(comboCount);
+
+  const now = Date.now();
+  if (activeEffects && activeEffects.rageUntil > now) {
+    damage *= 2;
+  }
 
   const dmgBooster = getActiveMultiplier(boosters, ["damage_x2", "damage_x3"]);
   damage *= dmgBooster;
+  damage *= multiplier;
 
-  const critChance = Math.min(upgrades.critChance * 2, 90) / 100;
-  const isCrit = Math.random() < critChance;
-  if (isCrit) {
-    damage *= (upgrades.critDamage / 100);
-  }
+  const guaranteedCrit = forceCrit || (activeEffects?.guaranteedCritsLeft ?? 0) > 0;
+  const critChance = Math.min(0.05 + upgrades.bonusChance * 0.015, 0.3);
+  const isCrit = guaranteedCrit || Math.random() < critChance;
+  if (isCrit) damage *= guaranteedCrit ? 2.5 : 1.5;
 
   return { damage: Math.ceil(damage), isCrit };
 }
 
-export function calcAutoDamage(
-  upgrades: UpgradeState,
-  boosters: ActiveBooster[],
-  level: number
-): number {
-  if (upgrades.autoDamage === 0) return 0;
-  const base = upgrades.autoDamage * (1 + level * 0.01);
-  const autoBoost = getActiveMultiplier(boosters, ["auto_x2"]);
-  return Math.ceil(base * autoBoost);
+export function getShakeIntensity(damage: number, isCrit: boolean, maxHp: number): "none" | "light" | "heavy" {
+  if (isCrit || damage >= maxHp * 0.15) return "heavy";
+  if (damage >= maxHp * 0.05) return "light";
+  return "none";
 }
 
 export function calcMonsterHp(baseHp: number, level: number): number {
-  return Math.floor(baseHp * Math.pow(1.15, level - 1));
+  return Math.floor(baseHp * Math.pow(1.12, level - 1));
 }
 
-export function calcScoreReward(
-  baseScore: number,
-  upgrades: UpgradeState,
-  boosters: ActiveBooster[],
-  level: number
-): number {
+export function calcScoreReward(baseScore: number, level: number): number {
   const levelBonus = 1 + level * 0.05;
-  const multiplier = upgrades.scoreMultiplier / 100;
-  const boosterMult = getActiveMultiplier(boosters, ["score_x2"]);
-  return Math.floor(baseScore * levelBonus * multiplier * boosterMult);
+  const boosterMult = 1;
+  return Math.max(1, Math.floor(baseScore * levelBonus * boosterMult));
 }
 
-export function calcCoinReward(
-  baseCoins: number,
-  boosters: ActiveBooster[]
-): number {
-  const coinBoost = getActiveMultiplier(boosters, ["coin_x2"]);
-  return Math.floor(baseCoins * coinBoost);
+/** Bonus skor instan saat objek hancur (tanpa popup). */
+export function rollBonusScore(baseScore: number, bonusChanceLevel: number): number {
+  const chance = 0.1 + bonusChanceLevel * 0.02;
+  if (Math.random() >= chance) return 0;
+  return Math.max(1, Math.floor(baseScore * (1 + Math.random() * 1.5)));
 }
 
-function getActiveMultiplier(
-  boosters: ActiveBooster[],
-  types: BoosterType[]
-): number {
+export function getRoundDurationSeconds(roundDurationLevel: number): number {
+  return Math.min(
+    MAX_ROUND_SECONDS,
+    BASE_ROUND_SECONDS + roundDurationLevel * SECONDS_PER_DURATION_LEVEL
+  );
+}
+
+export function scoreToCoins(roundScore: number): number {
+  if (roundScore <= 0) return 0;
+  return Math.max(1, Math.floor(roundScore / SCORE_PER_COIN));
+}
+
+function getActiveMultiplier(boosters: ActiveBooster[], types: BoosterType[]): number {
   const now = Date.now();
   let mult = 1;
   for (const b of boosters) {
@@ -79,7 +109,7 @@ export function addBooster(
   current: ActiveBooster[],
   type: BoosterType
 ): ActiveBooster[] {
-  const BOOSTER_DURATION = 5 * 60 * 1000; // 5 minutes
+  const BOOSTER_DURATION = 5 * 60 * 1000;
   const BOOSTER_MULTIPLIERS: Record<BoosterType, number> = {
     damage_x2: 2,
     damage_x3: 3,
@@ -91,13 +121,12 @@ export function addBooster(
   const expiresAt = Date.now() + BOOSTER_DURATION;
   if (existing) {
     return current.map((b) =>
-      b.type === type ? { ...b, expiresAt: Math.max(b.expiresAt, expiresAt) + BOOSTER_DURATION } : b
+      b.type === type
+        ? { ...b, expiresAt: Math.max(b.expiresAt, expiresAt) + BOOSTER_DURATION }
+        : b
     );
   }
-  return [
-    ...current,
-    { type, multiplier: BOOSTER_MULTIPLIERS[type], expiresAt },
-  ];
+  return [...current, { type, multiplier: BOOSTER_MULTIPLIERS[type], expiresAt }];
 }
 
 export function formatNumber(n: number): string {

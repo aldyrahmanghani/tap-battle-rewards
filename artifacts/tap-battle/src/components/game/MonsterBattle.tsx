@@ -3,6 +3,11 @@ import { motion, AnimatePresence, useAnimation } from "framer-motion";
 import { useGame } from "../../context/GameContext";
 import HPBar from "./HPBar";
 import DamageText from "./DamageText";
+import MonsterSprite from "./MonsterSprite";
+import ComboDisplay from "./ComboDisplay";
+import PetCompanion from "./PetCompanion";
+import LootDropDisplay from "./LootDropDisplay";
+import FantasyBackground from "./FantasyBackground";
 
 interface Particle {
   id: string;
@@ -16,41 +21,74 @@ interface Particle {
 const PARTICLE_COLORS = ["#a855f7", "#ec4899", "#f59e0b", "#34d399", "#60a5fa", "#fff"];
 
 export default function MonsterBattle() {
-  const { state, tap } = useGame();
+  const { state, tap, dispatch } = useGame();
   const monster = state.currentMonster;
   const areaRef = useRef<HTMLDivElement>(null);
   const monsterControls = useAnimation();
   const containerControls = useAnimation();
   const [particles, setParticles] = useState<Particle[]>([]);
+  const [hitFlash, setHitFlash] = useState(false);
   const prevDefeated = useRef(false);
+  const prevHitDamage = useRef(0);
 
   const pct = monster ? Math.max(0, monster.currentHp / monster.maxHp) : 1;
   const isLowHp = pct < 0.2 && pct > 0;
   const isBoss = monster?.monster.isBoss ?? false;
+  const worldId = monster?.monster.world ?? 1;
 
-  // Screen shake on death
+  // Screen shake on hit
+  useEffect(() => {
+    if (!state.screenShake) return;
+    const intensity = state.shakeIntensity;
+    const pattern =
+      intensity === "heavy"
+        ? { x: [0, -10, 10, -8, 8, -4, 4, 0] }
+        : { x: [0, -4, 4, -3, 3, 0] };
+    containerControls.start({
+      ...pattern,
+      transition: { duration: intensity === "heavy" ? 0.4 : 0.25, ease: "easeInOut" },
+    });
+    dispatch({ type: "CLEAR_SHAKE" });
+  }, [state.screenShake, state.shakeIntensity, containerControls, dispatch]);
+
+  // Screen shake + flash on death
   useEffect(() => {
     if (monster?.isDefeated && !prevDefeated.current) {
       prevDefeated.current = true;
       containerControls.start({
-        x: [0, -12, 12, -10, 10, -6, 6, 0],
-        transition: { duration: 0.5, ease: "easeInOut" },
+        x: [0, -14, 14, -10, 10, -6, 6, 0],
+        transition: { duration: 0.55, ease: "easeInOut" },
       });
     }
     if (!monster?.isDefeated) prevDefeated.current = false;
   }, [monster?.isDefeated, containerControls]);
 
-  const spawnParticles = useCallback((x: number, y: number, isCrit: boolean) => {
-    const count = isCrit ? 12 : 6;
+  // Hit flash on damage
+  useEffect(() => {
+    if (state.lastHitDamage > 0 && state.lastHitDamage !== prevHitDamage.current) {
+      prevHitDamage.current = state.lastHitDamage;
+      setHitFlash(true);
+      const t = setTimeout(() => setHitFlash(false), 120);
+      return () => clearTimeout(t);
+    }
+    return undefined;
+  }, [state.lastHitDamage]);
+
+  const spawnParticles = useCallback((x: number, y: number, isCrit: boolean, isSkill = false) => {
+    const count = isSkill ? 16 : isCrit ? 14 : 7;
     const newParticles: Particle[] = Array.from({ length: count }, (_, i) => ({
       id: `${Date.now()}-${i}`,
       x,
       y,
       angle: (360 / count) * i + Math.random() * 30,
-      color: isCrit ? "#f87171" : PARTICLE_COLORS[Math.floor(Math.random() * PARTICLE_COLORS.length)],
-      size: isCrit ? 5 + Math.random() * 4 : 3 + Math.random() * 3,
+      color: isSkill
+        ? "#f97316"
+        : isCrit
+          ? "#f87171"
+          : PARTICLE_COLORS[Math.floor(Math.random() * PARTICLE_COLORS.length)],
+      size: isCrit || isSkill ? 5 + Math.random() * 5 : 3 + Math.random() * 3,
     }));
-    setParticles((p) => [...p.slice(-24), ...newParticles]);
+    setParticles((p) => [...p.slice(-30), ...newParticles]);
     setTimeout(() => {
       setParticles((p) => p.filter((pt) => !newParticles.find((np) => np.id === pt.id)));
     }, 700);
@@ -58,7 +96,7 @@ export default function MonsterBattle() {
 
   const handleTap = useCallback(
     (e: React.TouchEvent | React.MouseEvent) => {
-      if (!monster || monster.isDefeated) return;
+      if (!monster || monster.isDefeated || state.round.phase !== "playing") return;
       const rect = areaRef.current?.getBoundingClientRect();
       if (!rect) return;
       let x: number, y: number;
@@ -70,29 +108,18 @@ export default function MonsterBattle() {
         y = (e as React.MouseEvent).clientY;
       }
       tap(x, y);
-      spawnParticles(x, y, state.comboCount >= 3);
+      const lastFloat = state.damageFloats[state.damageFloats.length - 1];
+      const isCrit = lastFloat?.isCrit ?? false;
+      spawnParticles(x, y, isCrit);
 
       monsterControls.start({
-        scale: [1, 0.92, 1.05, 1],
-        transition: { duration: 0.15 },
+        x: [0, (Math.random() - 0.5) * 12, 0],
+        scale: [1, 0.88, 1.04, 1],
+        transition: { duration: 0.18 },
       });
     },
-    [monster, tap, spawnParticles, monsterControls, state.comboCount]
+    [monster, tap, spawnParticles, monsterControls, state.round.phase, state.damageFloats]
   );
-
-  const WORLD_BG: Record<number, string> = {
-    1: "from-green-900/40 to-emerald-950/60",
-    2: "from-green-800/50 to-teal-950/70",
-    3: "from-stone-900/60 to-stone-950/80",
-    4: "from-yellow-900/40 to-amber-950/70",
-    5: "from-blue-900/50 to-sky-950/80",
-    6: "from-red-900/50 to-orange-950/80",
-    7: "from-blue-900/60 to-cyan-950/80",
-    8: "from-sky-800/40 to-indigo-950/70",
-    9: "from-indigo-900/60 to-violet-950/80",
-    10: "from-purple-900/60 to-fuchsia-950/80",
-  };
-  const worldBg = WORLD_BG[monster?.monster.world ?? 1] ?? "from-purple-900/40 to-slate-950/70";
 
   if (!monster) return null;
 
@@ -102,50 +129,47 @@ export default function MonsterBattle() {
 
       <div
         ref={areaRef}
-        className={`flex-1 flex items-center justify-center cursor-pointer bg-gradient-to-b ${worldBg} relative overflow-hidden`}
+        className="flex-1 flex items-center justify-center cursor-pointer relative overflow-hidden bg-[#050308]"
         onTouchStart={handleTap}
         onClick={handleTap}
         style={{ touchAction: "none", userSelect: "none", WebkitUserSelect: "none" }}
       >
-        {isBoss && (
+        <FantasyBackground worldId={worldId} isBoss={isBoss} />
+
+        {hitFlash && (
           <motion.div
-            className="absolute inset-0 pointer-events-none"
-            animate={{ opacity: [0.15, 0.35, 0.15] }}
-            transition={{ repeat: Infinity, duration: 1.5 }}
-            style={{ background: "radial-gradient(ellipse at center, rgba(200,0,0,0.3) 0%, transparent 70%)" }}
+            className="absolute inset-0 pointer-events-none z-[5] bg-white/15"
+            initial={{ opacity: 0.4 }}
+            animate={{ opacity: 0 }}
+            transition={{ duration: 0.12 }}
+          />
+        )}
+
+        {isBoss && state.bossBattle.active && state.bossBattle.timeLeft <= 10 && (
+          <motion.div
+            className="absolute inset-0 pointer-events-none z-[2]"
+            animate={{ opacity: [0.1, 0.3, 0.1] }}
+            transition={{ repeat: Infinity, duration: 0.5 }}
+            style={{ background: "rgba(255,0,0,0.2)" }}
           />
         )}
 
         {isLowHp && (
           <motion.div
-            className="absolute inset-0 pointer-events-none"
-            animate={{ opacity: [0, 0.25, 0] }}
+            className="absolute inset-0 pointer-events-none z-[2]"
+            animate={{ opacity: [0, 0.2, 0] }}
             transition={{ repeat: Infinity, duration: 0.6 }}
-            style={{ background: "rgba(255,0,0,0.15)" }}
+            style={{ background: "rgba(255,0,0,0.12)" }}
           />
         )}
 
-        <div className="absolute inset-0 pointer-events-none">
-          {[...Array(8)].map((_, i) => (
-            <div
-              key={i}
-              className="absolute rounded-full bg-white/10 animate-pulse"
-              style={{
-                left: `${8 + i * 12}%`,
-                top: `${15 + (i % 3) * 28}%`,
-                width: i % 2 === 0 ? 2 : 3,
-                height: i % 2 === 0 ? 2 : 3,
-                animationDelay: `${i * 0.25}s`,
-              }}
-            />
-          ))}
-        </div>
+        <ComboDisplay />
+        <PetCompanion />
 
-        {/* Click particles */}
         <AnimatePresence>
           {particles.map((p) => {
             const rad = (p.angle * Math.PI) / 180;
-            const dist = 40 + Math.random() * 30;
+            const dist = 45 + Math.random() * 35;
             return (
               <motion.div
                 key={p.id}
@@ -163,13 +187,12 @@ export default function MonsterBattle() {
                 initial={{ opacity: 1, x: 0, y: 0, scale: 1 }}
                 animate={{ opacity: 0, x: Math.cos(rad) * dist, y: Math.sin(rad) * dist, scale: 0 }}
                 exit={{}}
-                transition={{ duration: 0.6, ease: "easeOut" }}
+                transition={{ duration: 0.55, ease: "easeOut" }}
               />
             );
           })}
         </AnimatePresence>
 
-        {/* Throttle warning */}
         {state.isThrottled && (
           <motion.div
             className="absolute top-4 left-1/2 -translate-x-1/2 z-10 bg-red-900/80 border border-red-500/60 px-3 py-1.5 rounded-full"
@@ -183,42 +206,43 @@ export default function MonsterBattle() {
         <AnimatePresence mode="wait">
           <motion.div
             key={monster.monster.id + state.currentLevel}
-            initial={{ scale: 0.5, opacity: 0 }}
-            animate={monsterControls}
-            exit={{ scale: 0, opacity: 0, y: 30 }}
-            transition={{ opacity: { duration: 0.3 } }}
-            className="flex flex-col items-center pointer-events-none"
+            initial={{ scale: 0.4, opacity: 0, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ scale: 0.6, opacity: 0, y: 40 }}
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+            className="flex flex-col items-center pointer-events-none z-10"
           >
-            <motion.div
-              animate={{
-                scale: monster.isDefeated ? 0 : isLowHp ? [1, 1.08, 0.96, 1.04, 1] : [1, isBoss ? 1.04 : 1.02, 1],
-                opacity: monster.isDefeated ? 0 : 1,
-                y: isBoss ? [0, -10, 0] : [0, -5, 0],
-                rotate: isLowHp ? [0, -2, 2, -1, 0] : 0,
-              }}
-              transition={{
-                scale: monster.isDefeated
-                  ? { duration: 0.3 }
-                  : { repeat: Infinity, duration: isLowHp ? 0.8 : isBoss ? 1.2 : 2, ease: "easeInOut" },
-                y: { repeat: Infinity, duration: isBoss ? 1.2 : 2, ease: "easeInOut" },
-                opacity: { duration: 0.3 },
-                rotate: isLowHp ? { repeat: Infinity, duration: 0.5 } : {},
-              }}
-            >
-              <div
-                className="pointer-events-none"
-                style={{
-                  fontSize: isBoss ? "130px" : "100px",
-                  lineHeight: 1,
-                  filter: isLowHp
-                    ? "drop-shadow(0 0 20px rgba(255,30,30,0.8)) drop-shadow(0 0 40px rgba(255,0,0,0.5))"
-                    : isBoss
-                    ? "drop-shadow(0 0 20px rgba(255,50,50,0.6)) drop-shadow(0 0 40px rgba(255,0,0,0.3))"
-                    : "drop-shadow(0 0 10px rgba(120,80,255,0.4))",
+            <motion.div animate={monsterControls}>
+              <motion.div
+                animate={{
+                  scale: monster.isDefeated ? 0 : isLowHp ? [1, 1.06, 0.98, 1.03, 1] : [1, isBoss ? 1.05 : 1.025, 1],
+                  opacity: monster.isDefeated ? 0 : 1,
+                  y: isBoss ? [0, -12, 0] : [0, -6, 0],
+                  rotate: isLowHp ? [0, -2, 2, -1, 0] : 0,
+                }}
+                transition={{
+                  scale: monster.isDefeated
+                    ? { duration: 0.35 }
+                    : { repeat: Infinity, duration: isLowHp ? 0.75 : isBoss ? 1.1 : 2.2, ease: "easeInOut" },
+                  y: { repeat: Infinity, duration: isBoss ? 1.1 : 2.2, ease: "easeInOut" },
+                  opacity: { duration: 0.35 },
+                  rotate: isLowHp ? { repeat: Infinity, duration: 0.5 } : {},
                 }}
               >
-                {monster.monster.emoji}
-              </div>
+                <MonsterSprite
+                  monster={monster.monster}
+                  size={isBoss ? "lg" : "md"}
+                  isBoss={isBoss}
+                  isLowHp={isLowHp}
+                  className={
+                    isLowHp
+                      ? "drop-shadow-[0_0_20px_rgba(255,30,30,0.8)]"
+                      : isBoss
+                        ? "drop-shadow-[0_0_24px_rgba(255,50,50,0.65)]"
+                        : "drop-shadow-[0_0_14px_rgba(120,80,255,0.5)]"
+                  }
+                />
+              </motion.div>
             </motion.div>
 
             {isLowHp && !monster.isDefeated && (
@@ -233,29 +257,22 @@ export default function MonsterBattle() {
           </motion.div>
         </AnimatePresence>
 
-        {/* Combo counter */}
-        {state.comboCount >= 3 && !monster.isDefeated && (
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 pointer-events-none z-10">
           <motion.div
-            key={state.comboCount}
-            initial={{ scale: 1.4, opacity: 1 }}
-            animate={{ scale: 1, opacity: 0.9 }}
-            className="absolute top-14 right-4 bg-yellow-500/20 border border-yellow-500/40 rounded-xl px-2 py-1 pointer-events-none"
-          >
-            <div className="text-yellow-400 font-black text-sm">{state.comboCount}x COMBO!</div>
-          </motion.div>
-        )}
-
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 pointer-events-none">
-          <motion.div
-            animate={{ opacity: [0.4, 0.9, 0.4] }}
+            animate={{ opacity: [0.35, 0.85, 0.35] }}
             transition={{ repeat: Infinity, duration: 1.5 }}
             className="text-white/50 text-xs tracking-widest uppercase font-semibold"
           >
-            {monster.isDefeated ? "Defeated! ✓" : "TAP TO ATTACK"}
+            {monster.isDefeated
+              ? "Hancur! ✓"
+              : state.round.phase === "playing"
+                ? "TAP!"
+                : "Mulai ronde dulu"}
           </motion.div>
         </div>
 
         <DamageText />
+        <LootDropDisplay />
       </div>
     </motion.div>
   );

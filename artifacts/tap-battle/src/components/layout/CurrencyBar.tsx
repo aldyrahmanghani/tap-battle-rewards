@@ -7,7 +7,9 @@ export default function CurrencyBar() {
   const { state } = useGame();
   const { unreadCount, openPanel } = useNotifications();
   const { score, coins, level } = state.player;
+  const { round } = state;
   const activeBoosters = state.boosters.filter((b) => b.expiresAt > Date.now());
+  const displayScore = round.phase === "playing" ? round.score : score;
 
   return (
     <div className="flex items-center justify-between px-3 py-2 bg-[#0d0720]/90 border-b border-purple-900/30">
@@ -31,13 +33,16 @@ export default function CurrencyBar() {
       {/* Currencies */}
       <div className="flex items-center gap-3">
         <motion.div
-          key={score}
+          key={displayScore}
           className="flex items-center gap-1"
           animate={{ scale: [1, 1.1, 1] }}
           transition={{ duration: 0.2 }}
         >
           <span className="text-blue-400 text-sm">🏆</span>
-          <span className="text-white font-bold text-sm font-mono">{formatNumber(score)}</span>
+          <span className="text-white font-bold text-sm font-mono">{formatNumber(displayScore)}</span>
+          {round.phase === "playing" && (
+            <span className="text-[9px] text-white/40">ronde</span>
+          )}
         </motion.div>
 
         <motion.div

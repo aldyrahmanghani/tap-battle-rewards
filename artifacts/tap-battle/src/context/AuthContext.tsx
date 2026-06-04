@@ -9,7 +9,8 @@ import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
 import { auth, db, googleProvider, firebaseConfigured } from "../firebase/config";
 import { generateDeviceFingerprint } from "../utils/fingerprint";
 import { getTodayDateString } from "../data/missions";
-import type { PlayerStats } from "../types";
+import { migrateUpgrades, createDefaultUpgrades } from "../data/upgrades";
+import type { PlayerStats, UpgradeState, PetState, MonsterMemory, PlaystyleProfile } from "../types";
 
 interface AuthContextValue {
   user: User | null;
@@ -19,6 +20,8 @@ interface AuthContextValue {
   signOut: () => Promise<void>;
   updatePlayerStats: (updates: Partial<PlayerStats>) => Promise<void>;
   refreshPlayerStats: () => Promise<void>;
+  updateMonsterMemory: (speciesId: string, memory: MonsterMemory) => Promise<void>;
+  updatePlaystyleProfile: (profile: PlaystyleProfile) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -27,25 +30,53 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [playerStats, setPlayerStats] = useState<PlayerStats | null>(null);
   const [loading, setLoading] = useState(firebaseConfigured);
+  const [initError, setInitError] = useState<Error | null>(null);
 
   useEffect(() => {
-    if (!firebaseConfigured) return;
-    const unsub = onAuthStateChanged(auth, async (u) => {
-      setUser(u);
-      try {
-        if (u) {
-          await loadOrCreatePlayerStats(u);
-        } else {
+    if (!firebaseConfigured) {
+      setLoading(false);
+      return;
+    }
+
+    let timeoutId: NodeJS.Timeout;
+    let unsub: (() => void) | null = null;
+
+    // Set a timeout for Firebase initialization
+    timeoutId = setTimeout(() => {
+      console.warn("Firebase initialization timeout - entering offline mode");
+      setInitError(new Error("Connection timeout - running in offline mode"));
+      setLoading(false);
+    }, 10000); // 10 second timeout
+
+    try {
+      unsub = onAuthStateChanged(auth, async (u) => {
+        clearTimeout(timeoutId);
+        setUser(u);
+        try {
+          if (u) {
+            await loadOrCreatePlayerStats(u);
+          } else {
+            setPlayerStats(null);
+          }
+        } catch (err) {
+          console.error("Failed to load player stats:", err);
           setPlayerStats(null);
+          // Don't set initError here - allow app to continue in offline mode
+        } finally {
+          setLoading(false);
         }
-      } catch (err) {
-        console.error("Failed to load player stats:", err);
-        setPlayerStats(null);
-      } finally {
-        setLoading(false);
-      }
-    });
-    return unsub;
+      });
+    } catch (error) {
+      console.error("Firebase auth initialization error:", error);
+      clearTimeout(timeoutId);
+      setInitError(error as Error);
+      setLoading(false);
+    }
+
+    return () => {
+      clearTimeout(timeoutId);
+      if (unsub) unsub();
+    };
   }, []);
 
   async function loadOrCreatePlayerStats(u: User) {
@@ -72,7 +103,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           dailyCoinsEarned: 0,
           dailyCoinDate: today,
         };
-        await setDoc(ref, { ...data, ...updates, updatedAt: serverTimestamp() });
+        await setDoc(ref, { ...data, ...updates, updatedAt: serverTimestamp() }, { merge: true });
         setPlayerStats({ ...data, ...updates });
       } else {
         setPlayerStats(data);
@@ -103,6 +134,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         deviceFingerprint: fingerprint,
         createdAt: Date.now(),
         isAdmin: false,
+        // Initialize game state
+        upgrades: createDefaultUpgrades(),
+        currentLevel: 1,
+        boosters: [],
+        dailyMissions: [],
+        missionDate: today,
+        pet: { id: "default", level: 0, unlocked: true },
+        skillCooldowns: {},
+        // Initialize advanced systems
+        monsterMemory: {},
+        playstyleProfile: {
+          primaryType: "balanced",
+          metrics: {
+            totalKills: 0,
+            totalBossKills: 0,
+            totalChestsOpened: 0,
+            totalPlayTime: 0,
+            avgTimeBetweenKills: 0,
+            skillUsageFrequency: {},
+            petUsageRatio: 0,
+            criticalHitRate: 0,
+            skipRate: 0,
+            offlineTime: 0,
+            sessionCount: 0,
+          },
+          affinities: {},
+          worldAdjustments: [],
+          detectedAt: Date.now(),
+          lastUpdated: Date.now(),
+        },
       };
       await setDoc(ref, { ...newStats, createdAt: serverTimestamp() });
       setPlayerStats(newStats);
@@ -141,6 +202,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  async function updateMonsterMemory(speciesId: string, memory: MonsterMemory) {
+    if (!user || !playerStats) return;
+    const updatedMemories = { ...playerStats.monsterMemory, [speciesId]: memory };
+    await updatePlayerStats({ monsterMemory: updatedMemories });
+  }
+
+  async function updatePlaystyleProfile(profile: PlaystyleProfile) {
+    if (!user) return;
+    await updatePlayerStats({ playstyleProfile: profile });
+  }
+
   return (
     <AuthContext.Provider
       value={{
@@ -151,6 +223,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         signOut,
         updatePlayerStats,
         refreshPlayerStats,
+        updateMonsterMemory,
+        updatePlaystyleProfile,
       }}
     >
       {children}

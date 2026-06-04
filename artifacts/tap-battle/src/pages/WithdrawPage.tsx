@@ -123,9 +123,9 @@ export default function WithdrawPage() {
             {/* How to earn coins info */}
             <div className="p-3 rounded-xl bg-yellow-900/20 border border-yellow-700/30 text-xs text-yellow-300 space-y-1">
               <div className="font-bold text-yellow-400">💡 Cara mendapatkan Koin:</div>
-              <div>• Tonton iklan (Double Loot, Bonus Coins, dll)</div>
-              <div>• Klik tombol iklan di halaman Battle</div>
-              <div>• Koin berbeda dengan Score — Score hanya untuk leveling</div>
+              <div>• Selesaikan ronde di halaman Battle</div>
+              <div>• Klaim hadiah (atau ×2 via iklan reward)</div>
+              <div>• Beli upgrade di Shop dengan koin</div>
             </div>
 
             <div className="grid grid-cols-2 gap-2">

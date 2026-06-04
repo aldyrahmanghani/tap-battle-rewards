@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { useGame } from "../../context/GameContext";
-import { formatNumber } from "../../utils/gameFormulas";
+import { formatNumber, getBossTimerSeconds } from "../../utils/gameFormulas";
 
 export default function HPBar() {
   const { state } = useGame();
@@ -92,6 +92,40 @@ export default function HPBar() {
           />
         )}
       </div>
+
+      {/* Boss timer */}
+      {isBoss && state.bossBattle.active && !monster.isDefeated && (
+        <div className="mt-2">
+          <div className="flex justify-between items-center mb-1">
+            <span className="text-[10px] font-bold text-red-400 uppercase tracking-wider">
+              ⏱ Boss Timer
+            </span>
+            <span
+              className={`text-xs font-black font-mono ${
+                state.bossBattle.timeLeft <= 10 ? "text-red-400 animate-pulse" : "text-orange-300"
+              }`}
+            >
+              {state.bossBattle.timeLeft}s
+            </span>
+          </div>
+          <div className="h-2 bg-black/50 rounded-full overflow-hidden border border-red-500/30">
+            <motion.div
+              className="h-full bg-gradient-to-r from-red-600 via-orange-500 to-yellow-500"
+              animate={{ width: `${(state.bossBattle.timeLeft / getBossTimerSeconds()) * 100}%` }}
+              transition={{ type: "tween", duration: 0.3 }}
+            />
+          </div>
+          {state.bossBattle.timeLeft <= 10 && (
+            <motion.p
+              animate={{ opacity: [0.5, 1, 0.5] }}
+              transition={{ repeat: Infinity, duration: 0.6 }}
+              className="text-[9px] text-red-400 mt-0.5 font-bold"
+            >
+              Kalahkan sebelum waktu habis untuk bonus loot!
+            </motion.p>
+          )}
+        </div>
+      )}
 
       {/* Sub-row */}
       <div className="flex justify-between mt-1">

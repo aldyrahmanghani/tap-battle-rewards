@@ -16,6 +16,7 @@ const AD_REWARDS: Record<AdType, AdReward> = {
   instant_chest: { coins: 60, label: "💰 +60 Koin + Buka Peti Instan" },
   bonus_coins: { coins: 300, label: "💰 +300 Koin Bonus!" },
   daily_gift: { coins: 50, label: "🎁 Hadiah Harian Diklaim!" },
+  round_double: { coins: 0, label: "💰 Hadiah ronde ×2!" },
 };
 
 const AD_TITLES: Record<AdType, string> = {
@@ -25,6 +26,7 @@ const AD_TITLES: Record<AdType, string> = {
   instant_chest: "Buka Peti Instan",
   bonus_coins: "Bonus Coins",
   daily_gift: "Hadiah Harian",
+  round_double: "Gandakan Koin Ronde",
 };
 
 interface Props {

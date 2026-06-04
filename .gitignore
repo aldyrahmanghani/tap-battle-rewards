@@ -44,6 +44,12 @@ Thumbs.db
 .cursor/rules/nx-rules.mdc
 .github/instructions/nx.instructions.md
 
-# Replit
-.cache/
-.local/
+# Local environment (secrets)
+.env
+.env.local
+.env.*.local
+artifacts/tap-battle/.env
+artifacts/tap-battle/.env.local
+
+# Local dev server port hint (written by scripts/vite-dev.js)
+artifacts/tap-battle/.dev-server-port
